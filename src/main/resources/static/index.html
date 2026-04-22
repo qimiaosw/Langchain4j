@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LangChain4j 智能对话系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #dbdff1 0%, #d8c6ea 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        /* 头部样式 */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .system-info {
+            background: rgba(255,255,255,0.1);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        /* 主布局 - 三栏设计 */
+        .main-content {
+            display: flex;
+            min-height: 600px;
+        }
+
+        /* 左侧边栏 - 文档管理 */
+        .left-sidebar {
+            width: 300px;
+            background: #f8f9fa;
+            border-right: 1px solid #e9ecef;
+            padding: 20px;
+        }
+
+        /* 中间区域 - 对话 */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #e9ecef;
+        }
+
+        /* 右侧边栏 - 会话管理 */
+        .right-sidebar {
+            width: 280px;
+            background: #f8f9fa;
+            padding: 20px;
+        }
+
+        /* 功能切换栏 */
+        .mode-switcher {
+            display: flex;
+            gap: 10px;
+            padding: 15px 20px;
+            background: white;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .mode-btn:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+        }
+
+        .mode-btn.active {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+
+        /* 文档上传区域 */
+        .section {
+            margin-bottom: 25px;
+        }
+
+        .section h3 {
+            margin-bottom: 15px;
+            color: #333;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 25px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: white;
+        }
+
+        .file-upload-area:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .file-upload-area.dragover {
+            border-color: #667eea;
+            background: #e8f2ff;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .upload-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        .upload-btn:hover {
+            background: #5a6fd8;
+        }
+
+        .upload-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* 知识库状态 */
+        .knowledge-stats {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 14px;
+        }
+
+        .stat-item .value {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        /* 文件列表 */
+        .file-list {
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            background: white;
+            border-radius: 6px;
+            margin: 5px 0;
+            font-size: 13px;
+            border: 1px solid #e9ecef;
+        }
+
+        .file-item .name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .file-item .size {
+            color: #666;
+            margin: 0 10px;
+            font-size: 12px;
+        }
+
+        .file-item .remove {
+            color: #dc3545;
+            cursor: pointer;
+            font-weight: bold;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 会话列表 */
+        .session-list {
+            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .session-item {
+            padding: 12px 15px;
+            background: white;
+            border-radius: 8px;
+            margin: 8px 0;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 1px solid #e9ecef;
+        }
+
+        .session-item:hover {
+            border-color: #667eea;
+            transform: translateX(3px);
+        }
+
+        .session-item.active {
+            border-color: #667eea;
+            background: #e8f2ff;
+        }
+
+        .session-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .session-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #666;
+        }
+
+        /* 聊天区域 */
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 600px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #fafafa;
+        }
+
+        .message {
+            margin: 12px 0;
+            padding: 14px 18px;
+            border-radius: 20px;
+            max-width: 85%;
+            word-wrap: break-word;
+            line-height: 1.5;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .user-message {
+            background: #4CAF50;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 8px;
+        }
+
+        .ai-message {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 8px;
+        }
+
+        .rag-source {
+            background: #e8f7ff;
+            border-left: 4px solid #2196F3;
+            padding: 8px 12px;
+            margin: 8px 0 0 0;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .input-area {
+            padding: 20px;
+            border-top: 1px solid #e9ecef;
+            background: white;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .input-field {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            outline: none;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 40px;
+            max-height: 120px;
+        }
+
+        .input-field:focus {
+            border-color: #667eea;
+        }
+
+        .send-btn {
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background 0.3s;
+        }
+
+        .send-btn:hover {
+            background: #5a6fd8;
+        }
+
+        .send-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* 控制按钮 */
+        .control-buttons {
+            margin-top: 20px;
+        }
+
+        .control-btn {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover {
+            background: #f5f5f5;
+            border-color: #667eea;
+        }
+
+        .control-btn.danger {
+            color: #dc3545;
+            border-color: #dc3545;
+        }
+
+        .control-btn.danger:hover {
+            background: #dc3545;
+            color: white;
+        }
+
+        /* 状态指示器 */
+        .typing-indicator {
+            display: none;
+            padding: 14px 18px;
+            color: #666;
+            font-style: italic;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 20px;
+            margin: 10px 0;
+            max-width: 200px;
+        }
+
+        .timestamp {
+            font-size: 11px;
+            opacity: 0.6;
+            margin-top: 5px;
+        }
+
+        .status-bar {
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+            font-size: 12px;
+            color: #666;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* 开关按钮 */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+            vertical-align: middle;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #4CAF50;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        /* 消息样式 */
+        .hidden {
+            display: none !important;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+
+        /* 滚动条样式 */
+        .chat-messages::-webkit-scrollbar,
+        .file-list::-webkit-scrollbar,
+        .session-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track,
+        .file-list::-webkit-scrollbar-track,
+        .session-list::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb,
+        .file-list::-webkit-scrollbar-thumb,
+        .session-list::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover,
+        .file-list::-webkit-scrollbar-thumb:hover,
+        .session-list::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        /* 工具提示 */
+        .tooltip {
+            position: relative;
+            display: inline-block;
+        }
+
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 200px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 12px;
+        }
+
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1200px) {
+            .container {
+                max-width: 100%;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+
+            .left-sidebar,
+            .right-sidebar {
+                width: 100%;
+            }
+
+            .chat-area {
+                border-right: none;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- 头部 -->
+    <div class="header">
+        <div>
+            <h1>🧠 LangChain4j 智能对话系统</h1>
+            <p>基于本地Ollama qwen3:8b模型的智能对话与知识库系统</p>
+        </div>
+        <div class="system-info">
+            <div>模式: <span id="current-mode-text">对话模式</span></div>
+            <div>会话: <span id="current-session">默认会话</span></div>
+        </div>
+    </div>
+
+    <!-- 功能切换栏 -->
+    <div class="mode-switcher">
+        <button class="mode-btn active" data-mode="chat">
+            💬 对话模式
+        </button>
+        <button class="mode-btn" data-mode="rag">
+            📚 RAG模式
+        </button>
+        <button class="mode-btn" data-mode="files">
+            📁 文档管理
+        </button>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <!-- 左侧边栏 - 文档管理 -->
+        <div class="left-sidebar" id="left-sidebar">
+            <div class="section" id="file-upload-section">
+                <h3>📁 文档上传</h3>
+                <div class="file-upload-area" id="file-upload-area">
+                    <div>拖拽文件到这里或点击选择</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">
+                        支持 .txt, .md, .pdf 格式
+                    </div>
+                    <input type="file" id="file-input" class="file-input" multiple accept=".txt,.md,.pdf">
+                    <button class="upload-btn" id="select-file-btn">选择文件</button>
+                </div>
+                <button class="upload-btn" id="upload-btn" style="display: none; margin-top: 10px;">
+                    上传到知识库
+                </button>
+
+                <div id="file-list" class="file-list"></div>
+            </div>
+
+            <div class="section" id="knowledge-stats-section">
+                <h3>📊 知识库状态</h3>
+                <div class="knowledge-stats">
+                    <div class="stat-item">
+                        <span>状态:</span>
+                        <span id="kb-status" class="value">未初始化</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>文档数量:</span>
+                        <span id="doc-count" class="value">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>嵌入模型:</span>
+                        <span id="embedding-model" class="value">nomic-embed-text</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>检索数量:</span>
+                        <span id="max-results" class="value">3</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" id="control-buttons-section">
+                <h3>⚙️ 系统控制</h3>
+                <div class="control-buttons">
+                    <button class="control-btn" id="init-kb-btn">🚀 初始化知识库</button>
+                    <button class="control-btn" id="check-stats-btn">📈 更新统计</button>
+                    <button class="control-btn" id="test-connection-btn">🔗 测试连接</button>
+                    <button class="control-btn danger" id="clear-kb-btn">🗑️ 清空知识库</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中间区域 - 对话 -->
+        <div class="chat-area">
+            <div class="chat-container">
+                <!-- 聊天消息区域 -->
+                <div class="chat-messages" id="chat-messages">
+                    <div class="ai-message message">
+                        <div>欢迎使用 LangChain4j 智能对话系统！</div>
+                        <div>当前模式: <strong>对话模式</strong></div>
+                        <div>您可以:</div>
+                        <div>1. 直接与我对话（支持记忆功能）</div>
+                        <div>2. 切换到 <strong>RAG模式</strong> 基于知识库提问</div>
+                        <div>3. 切换到 <strong>文档管理</strong> 上传文件到知识库</div>
+                        <div class="timestamp">系统消息</div>
+                    </div>
+                </div>
+
+                <!-- 正在输入指示器 -->
+                <div class="typing-indicator" id="typing">
+                    <div>AI正在思考中...</div>
+                </div>
+
+                <!-- 输入区域 -->
+                <div class="input-area">
+                    <div class="input-group">
+                        <textarea class="input-field" id="user-input"
+                                  placeholder="输入您的问题..." rows="1"></textarea>
+                        <button class="send-btn" id="send-btn">发送</button>
+                    </div>
+                    <div style="margin-top: 10px; display: flex; align-items: center; gap: 15px;">
+                        <label style="font-size: 13px; color: #666; display: flex; align-items: center; gap: 8px;">
+                            <input type="checkbox" id="enable-memory" checked>
+                            记忆功能
+                        </label>
+                        <div style="font-size: 12px; color: #4CAF50;">
+                            当前会话ID: <span id="session-id-display">default</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 状态栏 -->
+            <div class="status-bar">
+                <div id="status-text">就绪 - 等待输入</div>
+                <div id="mode-indicator">对话模式 | 记忆功能: 开启</div>
+            </div>
+        </div>
+
+        <!-- 右侧边栏 - 会话管理 -->
+        <div class="right-sidebar" id="right-sidebar">
+            <div class="section">
+                <h3>💬 会话管理</h3>
+                <div style="margin-bottom: 15px;">
+                    <button class="control-btn" id="new-session-btn" style="margin-bottom: 10px;">
+                        🆕 新建会话
+                    </button>
+                    <div style="font-size: 12px; color: #666; margin-bottom: 10px;">
+                        当前活跃会话: <span id="active-session-count">0</span>
+                    </div>
+                </div>
+
+                <div class="session-list" id="session-list">
+                    <!-- 会话项会动态加载到这里 -->
+                </div>
+
+                <div class="control-buttons" style="margin-top: 20px;">
+                    <button class="control-btn" id="load-history-btn">
+                        📋 加载历史
+                    </button>
+                    <button class="control-btn" id="clear-session-btn">
+                        🗑️ 清空当前会话
+                    </button>
+                </div>
+            </div>
+
+            <div class="section" style="margin-top: 20px;">
+                <h3>🔧 系统设置</h3>
+                <div style="font-size: 13px; line-height: 1.6; color: #666;">
+                    <div style="margin-bottom: 8px;">
+                        <strong>Ollama 模型:</strong> qwen3:8b
+                    </div>
+                    <div style="margin-bottom: 8px;">
+                        <strong>向量存储:</strong> 内存存储
+                    </div>
+                    <div>
+                        <strong>持久化:</strong> MySQL
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    class UnifiedChatApp {
+        constructor() {
+            this.currentMode = 'chat'; // 'chat', 'rag', 'files'
+            this.selectedFiles = [];
+            this.currentSessionId = this.generateSessionId();
+            this.sessions = [];
+            this.enableMemory = true;
+            this.init();
+        }
+
+        init() {
+            this.bindEvents();
+            this.loadKnowledgeBaseStats();
+            this.loadActiveSessions();
+            this.updateUI();
+        }
+
+        generateSessionId() {
+            return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        bindEvents() {
+            // 模式切换
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => this.switchMode(btn.dataset.mode));
+            });
+
+            // 文件上传
+            const fileUploadArea = document.getElementById('file-upload-area');
+            const fileInput = document.getElementById('file-input');
+            const selectFileBtn = document.getElementById('select-file-btn');
+
+            fileUploadArea.addEventListener('click', () => fileInput.click());
+            selectFileBtn.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', (e) => this.handleFileSelect(e));
+
+            // 拖拽上传
+            fileUploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                fileUploadArea.classList.add('dragover');
+            });
+
+            fileUploadArea.addEventListener('dragleave', () => {
+                fileUploadArea.classList.remove('dragover');
+            });
+
+            fileUploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                fileUploadArea.classList.remove('dragover');
+                this.handleFileSelect({ target: { files: e.dataTransfer.files } });
+            });
+
+            // 上传按钮
+            document.getElementById('upload-btn').addEventListener('click', () => this.uploadFiles());
+
+            // 聊天功能
+            document.getElementById('send-btn').addEventListener('click', () => this.sendMessage());
+            document.getElementById('user-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    this.sendMessage();
+                }
+            });
+
+            // 记忆功能开关
+            document.getElementById('enable-memory').addEventListener('change', (e) => {
+                this.enableMemory = e.target.checked;
+                this.updateStatusBar();
+            });
+
+            // 控制按钮
+            document.getElementById('init-kb-btn').addEventListener('click', () => this.initKnowledgeBase());
+            document.getElementById('check-stats-btn').addEventListener('click', () => this.checkStats());
+            document.getElementById('test-connection-btn').addEventListener('click', () => this.testConnection());
+            document.getElementById('clear-kb-btn').addEventListener('click', () => this.clearKnowledgeBase());
+
+            // 会话管理按钮
+            document.getElementById('new-session-btn').addEventListener('click', () => this.createNewSession());
+            document.getElementById('load-history-btn').addEventListener('click', () => this.loadSessionHistory());
+            document.getElementById('clear-session-btn').addEventListener('click', () => this.clearCurrentSession());
+
+            // 输入框自适应高度
+            const textarea = document.getElementById('user-input');
+            textarea.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+        }
+
+        switchMode(mode) {
+            this.currentMode = mode;
+
+            // 更新按钮状态
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === mode);
+            });
+
+            // 更新UI显示
+            document.getElementById('current-mode-text').textContent =
+                mode === 'chat' ? '对话模式' :
+                    mode === 'rag' ? 'RAG模式' : '文档管理';
+
+            // 更新输入框提示
+            const placeholder =
+                mode === 'chat' ? '与AI对话...' :
+                    mode === 'rag' ? '基于知识库提问...' : '请先上传文档';
+            document.getElementById('user-input').placeholder = placeholder;
+
+            // 更新侧边栏显示
+            this.updateSidebarVisibility();
+            this.updateStatusBar();
+        }
+
+        updateSidebarVisibility() {
+            const leftSidebar = document.getElementById('left-sidebar');
+            const rightSidebar = document.getElementById('right-sidebar');
+
+            if (this.currentMode === 'files') {
+                leftSidebar.style.display = 'block';
+                rightSidebar.style.display = 'none';
+            } else if (this.currentMode === 'chat' || this.currentMode === 'rag') {
+                leftSidebar.style.display = 'none';
+                rightSidebar.style.display = 'block';
+            }
+        }
+
+        updateStatusBar() {
+            const modeText = this.currentMode === 'chat' ? '对话模式' :
+                this.currentMode === 'rag' ? 'RAG模式' : '文档管理';
+            const memoryText = this.enableMemory ? '开启' : '关闭';
+
+            document.getElementById('mode-indicator').textContent =
+                `${modeText} | 记忆功能: ${memoryText}`;
+        }
+
+        updateUI() {
+            // 更新会话ID显示
+            document.getElementById('session-id-display').textContent = this.currentSessionId;
+            document.getElementById('current-session').textContent =
+                this.currentSessionId.substring(0, 10) + '...';
+
+            this.updateStatusBar();
+            this.updateSidebarVisibility();
+        }
+
+        handleFileSelect(event) {
+            const files = Array.from(event.target.files);
+            this.selectedFiles = [...this.selectedFiles, ...files];
+            this.updateFileList();
+            document.getElementById('upload-btn').style.display =
+                this.selectedFiles.length > 0 ? 'block' : 'none';
+        }
+
+        updateFileList() {
+            const fileList = document.getElementById('file-list');
+            if (!fileList) {
+                console.error('file-list 元素不存在');
+                return;
+            }
+
+            fileList.innerHTML = '';
+
+            if (this.selectedFiles.length === 0) {
+                fileList.classList.add('hidden');
+                return;
+            }
+
+            fileList.classList.remove('hidden');
+
+            this.selectedFiles.forEach((file, index) => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+                fileItem.innerHTML = `
+                    <span class="name">${this.escapeHtml(file.name)}</span>
+                    <span class="size">${this.formatFileSize(file.size)}</span>
+                    <span class="remove" data-index="${index}">×</span>
+                `;
+                fileItem.querySelector('.remove').addEventListener('click', () => this.removeFile(index));
+                fileList.appendChild(fileItem);
+            });
+        }
+
+        removeFile(index) {
+            this.selectedFiles.splice(index, 1);
+            this.updateFileList();
+            document.getElementById('upload-btn').style.display =
+                this.selectedFiles.length > 0 ? 'block' : 'none';
+        }
+
+        formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        async uploadFiles() {
+            if (this.selectedFiles.length === 0) return;
+
+            this.updateStatus('正在上传文档...');
+            document.getElementById('upload-btn').disabled = true;
+
+            try {
+                for (const file of this.selectedFiles) {
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    formData.append('sessionId', this.currentSessionId);
+
+                    const response = await fetch('/api/rag/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        const errorText = await response.text();
+                        throw new Error(`上传失败: ${response.status} - ${errorText}`);
+                    }
+
+                    const result = await response.json();
+                    console.log('文档上传响应:', result);
+
+                    if (!result.success) {
+                        throw new Error(result.message || '上传失败');
+                    }
+
+                    this.showMessage('success', `文档 ${file.name} 上传成功！`);
+                }
+
+                this.selectedFiles = [];
+                this.updateFileList();
+                document.getElementById('upload-btn').style.display = 'none';
+                await this.loadKnowledgeBaseStats();
+
+            } catch (error) {
+                console.error('上传文件时出错:', error);
+                this.showMessage('error', '文档上传失败: ' + error.message);
+            } finally {
+                document.getElementById('upload-btn').disabled = false;
+                this.updateStatus('就绪');
+            }
+        }
+
+        async sendMessage() {
+            const input = document.getElementById('user-input');
+            const message = input.value.trim();
+
+            if (!message) return;
+
+            this.addMessage('user', message);
+            input.value = '';
+            this.showTypingIndicator(true);
+            this.updateStatus('AI正在思考...');
+
+            try {
+                let response;
+                if (this.currentMode === 'rag') {
+                    // RAG模式
+                    const requestBody = {
+                        question: message,
+                        sessionId: this.currentSessionId
+                    };
+                    console.log('发送RAG请求:', requestBody);
+
+                    response = await fetch('/api/rag/query', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(requestBody)
+                    });
+
+                    console.log('RAG响应状态:', response.status);
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        console.log('RAG响应数据:', data);
+
+                        if (data.success && data.answer) {
+                            this.addMessage('ai', data.answer);
+                        } else {
+                            this.addMessage('ai', '抱歉，处理失败: ' + (data.message || '未知错误'));
+                        }
+                    } else {
+                        const errorText = await response.text();
+                        console.error('RAG请求失败:', response.status, errorText);
+                        this.addMessage('ai', 'RAG请求失败，状态码: ' + response.status);
+                    }
+                } else {
+                    // 对话模式
+                    if (this.enableMemory) {
+                        // 带记忆的对话
+                        const requestBody = {
+                            message: message,
+                            sessionId: this.currentSessionId
+                        };
+                        console.log('发送记忆对话请求:', requestBody);
+
+                        response = await fetch('/api/chat', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(requestBody)
+                        });
+
+                        console.log('记忆对话响应状态:', response.status);
+
+                        if (response.ok) {
+                            const answer = await response.text();
+                            this.addMessage('ai', answer);
+                        } else {
+                            const errorText = await response.text();
+                            console.error('记忆对话请求失败:', response.status, errorText);
+                            this.addMessage('ai', '对话请求失败，状态码: ' + response.status);
+                        }
+                    } else {
+                        // 无记忆的对话
+                        console.log('发送无记忆对话请求:', message);
+
+                        response = await fetch('/api/chat/simple', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain' },
+                            body: message
+                        });
+
+                        console.log('无记忆对话响应状态:', response.status);
+
+                        if (response.ok) {
+                            const answer = await response.text();
+                            this.addMessage('ai', answer);
+                        } else {
+                            const errorText = await response.text();
+                            console.error('无记忆对话请求失败:', response.status, errorText);
+                            this.addMessage('ai', '简单对话请求失败，状态码: ' + response.status);
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('发送消息时出错:', error);
+                this.addMessage('ai', '网络错误: ' + error.message);
+            } finally {
+                this.showTypingIndicator(false);
+                this.updateStatus('就绪');
+                input.focus();
+            }
+        }
+
+        addMessage(sender, text, sources = null) {
+            const messagesDiv = document.getElementById('chat-messages');
+            if (!messagesDiv) {
+                console.error('chat-messages 元素不存在');
+                return;
+            }
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender === 'user' ? 'user-message' : 'ai-message'}`;
+
+            const timestamp = new Date().toLocaleString('zh-CN');
+            let content = `<div>${this.escapeHtml(text)}</div>`;
+
+            if (sources && sources.length > 0) {
+                content += `<div class="rag-source">参考来源: ${sources.length} 个文档片段</div>`;
+            }
+
+            content += `<div class="timestamp">${timestamp} | ${sender === 'user' ? '用户' : 'AI助手'}</div>`;
+
+            messageDiv.innerHTML = content;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        showMessage(type, message) {
+            const messagesDiv = document.getElementById('chat-messages');
+            if (!messagesDiv) {
+                console.error('chat-messages 元素不存在');
+                return;
+            }
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = type === 'error' ? 'error-message' : 'success-message';
+            messageDiv.textContent = message;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            setTimeout(() => {
+                if (messageDiv.parentNode) {
+                    messageDiv.parentNode.removeChild(messageDiv);
+                }
+            }, 3000);
+        }
+
+        showTypingIndicator(show) {
+            const typingIndicator = document.getElementById('typing');
+            if (typingIndicator) {
+                typingIndicator.style.display = show ? 'block' : 'none';
+            }
+        }
+
+        updateStatus(text) {
+            const statusText = document.getElementById('status-text');
+            if (statusText) {
+                statusText.textContent = text;
+            }
+        }
+
+        async loadKnowledgeBaseStats() {
+            try {
+                console.log('正在加载知识库统计...');
+                const response = await fetch('/api/rag/stats');
+                console.log('统计响应状态:', response.status);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('统计响应数据:', data);
+
+                    if (data.success) {
+                        this.updateStatsDisplay(data.stats);
+                    } else {
+                        console.error('统计请求失败:', data.message);
+                    }
+                } else {
+                    const errorText = await response.text();
+                    console.error('加载统计失败，状态码:', response.status, '响应:', errorText);
+                }
+            } catch (error) {
+                console.error('加载知识库统计失败:', error);
+            }
+        }
+
+        updateStatsDisplay(stats) {
+            console.log('更新统计显示:', stats);
+
+            // 安全地更新统计显示，检查每个元素是否存在
+            const elements = {
+                'kb-status': document.getElementById('kb-status'),
+                'doc-count': document.getElementById('doc-count'),
+                'embedding-model': document.getElementById('embedding-model'),
+                'max-results': document.getElementById('max-results')
+            };
+
+            // 检查并更新每个元素
+            for (const [id, element] of Object.entries(elements)) {
+                if (element) {
+                    switch(id) {
+                        case 'kb-status':
+                            element.textContent = stats.status === 'active' ? '已激活' : '未激活';
+                            break;
+                        case 'doc-count':
+                            // 兼容不同的统计字段名
+                            element.textContent = stats.estimated_documents || stats.document_count || '0';
+                            break;
+                        case 'embedding-model':
+                            element.textContent = stats.embedding_model || 'nomic-embed-text';
+                            break;
+                        case 'max-results':
+                            element.textContent = stats.max_results || '3';
+                            break;
+                    }
+                } else {
+                    console.warn(`元素 ${id} 不存在`);
+                }
+            }
+
+            // 如果有更多统计信息，也安全地更新
+            if (stats.total_segments) {
+                const totalSegmentsElement = document.getElementById('total-segments');
+                if (totalSegmentsElement) {
+                    totalSegmentsElement.textContent = stats.total_segments;
+                }
+            }
+        }
+
+        async loadActiveSessions() {
+            try {
+                const response = await fetch('/api/chat/sessions');
+                if (response.ok) {
+                    this.sessions = await response.json();
+                    this.updateSessionList();
+                } else {
+                    console.error('加载会话列表失败，状态码:', response.status);
+                }
+            } catch (error) {
+                console.error('加载会话列表失败:', error);
+            }
+        }
+
+        updateSessionList() {
+            const sessionList = document.getElementById('session-list');
+            if (!sessionList) {
+                console.error('session-list 元素不存在');
+                return;
+            }
+
+            sessionList.innerHTML = '';
+
+            const activeSessionCount = document.getElementById('active-session-count');
+            if (activeSessionCount) {
+                activeSessionCount.textContent = this.sessions.length;
+            }
+
+            this.sessions.forEach(sessionId => {
+                const sessionItem = document.createElement('div');
+                sessionItem.className = 'session-item';
+                sessionItem.dataset.sessionId = sessionId;
+
+                if (sessionId === this.currentSessionId) {
+                    sessionItem.classList.add('active');
+                }
+
+                const displayName = sessionId.length > 20 ?
+                    sessionId.substring(0, 20) + '...' : sessionId;
+
+                sessionItem.innerHTML = `
+                    <div class="session-title">${this.escapeHtml(displayName)}</div>
+                    <div class="session-meta">
+                        <span>会话</span>
+                        <button class="switch-btn" data-session="${this.escapeHtml(sessionId)}">切换</button>
+                    </div>
+                `;
+
+                sessionItem.addEventListener('click', () => this.switchSession(sessionId));
+                sessionList.appendChild(sessionItem);
+            });
+        }
+
+        switchSession(sessionId) {
+            this.currentSessionId = sessionId;
+            this.updateUI();
+            this.loadSessionHistory();
+            this.updateSessionList();
+        }
+
+        async loadSessionHistory() {
+            try {
+                const response = await fetch(`/api/chat/history?sessionId=${this.currentSessionId}`);
+                if (response.ok) {
+                    const history = await response.json();
+                    this.displaySessionHistory(history);
+                } else {
+                    console.error('加载会话历史失败，状态码:', response.status);
+                }
+            } catch (error) {
+                console.error('加载会话历史失败:', error);
+            }
+        }
+
+        displaySessionHistory(history) {
+            const messagesDiv = document.getElementById('chat-messages');
+            if (!messagesDiv) {
+                console.error('chat-messages 元素不存在');
+                return;
+            }
+
+            messagesDiv.innerHTML = '';
+
+            if (history.length === 0) {
+                this.addMessage('ai', `欢迎使用新会话: ${this.currentSessionId}`);
+                return;
+            }
+
+            history.forEach(msg => {
+                this.addMessage(msg.role, msg.content);
+            });
+
+            this.addMessage('ai', `已加载会话历史，共 ${history.length} 条消息`);
+        }
+
+        createNewSession() {
+            this.currentSessionId = this.generateSessionId();
+            this.updateUI();
+            this.loadSessionHistory();
+            this.loadActiveSessions();
+
+            this.showMessage('success', `已创建新会话: ${this.currentSessionId}`);
+        }
+
+        async clearCurrentSession() {
+            if (!confirm('确定要清空当前会话的历史记录吗？')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/chat/clear?sessionId=${this.currentSessionId}`, {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    this.showMessage('success', '当前会话已清空');
+                    this.loadSessionHistory();
+                } else {
+                    const errorText = await response.text();
+                    console.error('清空会话失败:', response.status, errorText);
+                    throw new Error('清空失败');
+                }
+            } catch (error) {
+                console.error('清空会话失败:', error);
+                this.showMessage('error', '清空失败: ' + error.message);
+            }
+        }
+
+        async initKnowledgeBase() {
+            this.updateStatus('正在初始化知识库...');
+            try {
+                // 这里可以添加初始化逻辑
+                this.showMessage('success', '知识库初始化完成！');
+                await this.loadKnowledgeBaseStats();
+            } catch (error) {
+                this.showMessage('error', '初始化失败: ' + error.message);
+            } finally {
+                this.updateStatus('就绪');
+            }
+        }
+
+        async checkStats() {
+            await this.loadKnowledgeBaseStats();
+            this.showMessage('success', '知识库统计信息已更新');
+        }
+
+        async testConnection() {
+            this.updateStatus('正在测试连接...');
+            try {
+                const response = await fetch('/api/chat/test');
+                const data = await response.text();
+                this.addMessage('ai', data);
+                this.updateStatus('连接测试完成');
+            } catch (error) {
+                this.addMessage('ai', '连接测试失败: ' + error.message);
+                this.updateStatus('连接失败');
+            }
+        }
+
+        async clearKnowledgeBase() {
+            if (!confirm('确定要清空知识库吗？此操作不可恢复。')) {
+                return;
+            }
+
+            this.updateStatus('正在清空知识库...');
+            try {
+                const response = await fetch('/api/rag/clear', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success) {
+                        this.showMessage('success', data.message);
+                        await this.loadKnowledgeBaseStats();
+                    } else {
+                        throw new Error(data.message);
+                    }
+                } else {
+                    const errorText = await response.text();
+                    console.error('清空知识库失败:', response.status, errorText);
+                    throw new Error('清空失败');
+                }
+            } catch (error) {
+                console.error('清空知识库失败:', error);
+                this.showMessage('error', '清空失败: ' + error.message);
+            } finally {
+                this.updateStatus('就绪');
+            }
+        }
+    }
+
+    // 初始化应用
+    document.addEventListener('DOMContentLoaded', () => {
+        window.app = new UnifiedChatApp();
+        console.log('UnifiedChatApp 初始化完成');
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: langchain4j-demo
+  
+  # 文件上传配置
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 100MB
+
+  # MySQL 数据库配置（替换 H2）
+  datasource:
+    url: jdbc:mysql://localhost:3306/rag_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: 200565
+  
+  # JPA 配置
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQL8Dialect
+
+# Ollama 配置
+ollama:
+  base-url: http://localhost:11434
+  chat-model: qwen3:8b
+  embedding-model: nomic-embed-text
+
+# RAG 知识库配置
+rag:
+  knowledge-base:
+    max-results: 10
+    min-score: 0.0
+    chunk-size: 1000
+    chunk-overlap: 100
+
+# 日志配置
+logging:
+  level:
+    org.example.langchain4j: DEBUG
+    dev.langchain4j: INFO
